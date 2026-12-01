@@ -3,13 +3,13 @@ import { post } from '../lib/api.js';
 
 const welcome = {
   from: 'bot',
-  text: 'Hello! I can help you explore hospital services and share general health education. I cannot diagnose you or replace a clinician. If you may be having an emergency, call 046 221 1661 or go to the Emergency & Trauma Unit.',
+  text: 'Hello, I’m Adare AI. I can help you find hospital services and share general health information. How can I help today?',
 };
 
 const suggestions = [
-  'How can I prepare for an appointment?',
-  'What services does the hospital offer?',
-  'When should I seek urgent care?',
+  { icon: '↗', label: 'Plan a hospital visit', question: 'How can I prepare for an appointment?' },
+  { icon: '✚', label: 'Explore hospital services', question: 'What services does the hospital offer?' },
+  { icon: '♡', label: 'Find urgent care', question: 'When should I seek urgent care?' },
 ];
 
 export default function AssistantWidget() {
@@ -27,12 +27,27 @@ export default function AssistantWidget() {
   }, [open]);
 
   useEffect(() => {
+    const textarea = inputRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 108)}px`;
+  }, [message, open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
+
+  useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, busy, open]);
 
-  const send = async (event) => {
-    event.preventDefault();
-    const text = message.trim();
+  const sendMessage = async (value) => {
+    const text = value.trim();
     if (!text || busy) return;
     const history = messages.slice(1).slice(-10).map(item => ({
       role: item.from === 'user' ? 'user' : 'model',
@@ -56,6 +71,16 @@ export default function AssistantWidget() {
     }
     finally { setBusy(false); }
   };
+  const send = (event) => {
+    event.preventDefault();
+    sendMessage(message);
+  };
+  const clearChat = () => {
+    setMessages([welcome]);
+    setMessage('');
+    setProvider('');
+    setNotice('');
+  };
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -64,33 +89,43 @@ export default function AssistantWidget() {
   };
   return <>
     <button className="assistant-launcher" aria-label={open ? 'Close Adare assistant' : 'Open Adare assistant'} aria-expanded={open} aria-controls="assistant-panel" onClick={() => setOpen(value => !value)}>
-      <span className="assistant-launcher-icon" aria-hidden="true">✦</span><span>Ask Adare AI</span>
+      <span className="assistant-launcher-icon" aria-hidden="true"><img src="/logo-192.webp" alt="" width="42" height="42" /></span>
+      <span className="assistant-launcher-label"><strong>Ask Adare AI</strong><small>Hospital information, anytime</small></span>
     </button>
-    {open && <section className="assistant-panel" id="assistant-panel" aria-label="Adare AI assistant">
+    {open && <section className="assistant-panel" id="assistant-panel" role="dialog" aria-modal="false" aria-labelledby="assistant-title">
       <header className="assistant-header">
-        <div className="assistant-avatar" aria-hidden="true">✦</div>
-        <div className="assistant-heading"><strong>Adare AI</strong><span>Hospital & general health information</span></div>
-        <span className="assistant-online" aria-label="Available"><i /></span>
-        <button aria-label="Close assistant" onClick={() => setOpen(false)}>×</button>
+        <div className="assistant-avatar" aria-hidden="true"><img src="/logo-192.webp" alt="" width="46" height="46" /><i>+</i></div>
+        <div className="assistant-heading">
+          <strong id="assistant-title">Adare AI</strong>
+          <span>Adare General Hospital · {provider === 'gemini' ? 'AI-powered guide' : 'Hospital information guide'}</span>
+        </div>
+        <button className="assistant-header-action" type="button" aria-label="Start a new conversation" title="Start a new conversation" disabled={busy} onClick={clearChat}>↺</button>
+        <button className="assistant-close" type="button" aria-label="Close assistant" onClick={() => setOpen(false)}>×</button>
       </header>
-      <div className="assistant-safety"><span aria-hidden="true">ⓘ</span> Not a clinician or emergency service. Never share personal health details.</div>
+      <div className="assistant-safety"><span aria-hidden="true">ⓘ</span><span>General information only—not a clinician or emergency service. Please don’t share personal health details.</span></div>
       <div className="assistant-messages" ref={messagesRef} aria-live="polite" aria-relevant="additions text">
         {messages.map((item, index) => <div className={`assistant-message ${item.from}`} key={index}>
-          {item.from === 'bot' && <span className="assistant-message-avatar" aria-hidden="true">✦</span>}
-          <div className="assistant-message-content"><p>{item.text}</p>{item.links?.map(link => <a href={link.href} key={link.href}>{link.label} <span aria-hidden="true">→</span></a>)}</div>
+          {item.from === 'bot' && <span className="assistant-message-avatar" aria-hidden="true"><img src="/logo-192.webp" alt="" width="29" height="29" /></span>}
+          <div className="assistant-message-content">
+            {item.from === 'bot' && <span className="assistant-message-author">Adare AI</span>}
+            <p>{item.text}</p>
+            {item.links?.map(link => <a href={link.href} key={link.href}>{link.label} <span aria-hidden="true">→</span></a>)}
+          </div>
         </div>)}
         {messages.length === 1 && <div className="assistant-suggestions" aria-label="Suggested questions">
-          <span>Try asking</span>
-          {suggestions.map(suggestion => <button key={suggestion} type="button" onClick={() => { setMessage(suggestion); inputRef.current?.focus(); }}>{suggestion}</button>)}
+          <span className="assistant-suggestions-title">Popular topics</span>
+          {suggestions.map(suggestion => <button key={suggestion.question} type="button" disabled={busy} onClick={() => sendMessage(suggestion.question)}>
+            <i aria-hidden="true">{suggestion.icon}</i><span>{suggestion.label}</span><b aria-hidden="true">→</b>
+          </button>)}
         </div>}
-        {busy && <div className="assistant-message bot" role="status"><span className="assistant-message-avatar" aria-hidden="true">✦</span><div className="assistant-message-content assistant-typing"><i /><i /><i /><span className="sr-only">Adare AI is preparing a reply</span></div></div>}
+        {busy && <div className="assistant-message bot" role="status"><span className="assistant-message-avatar" aria-hidden="true"><img src="/logo-192.webp" alt="" width="29" height="29" /></span><div className="assistant-message-content assistant-typing"><i /><i /><i /><span className="sr-only">Adare AI is preparing a reply</span></div></div>}
       </div>
       {notice && <p className="assistant-notice" role="status">{notice}</p>}
       <form className="assistant-compose" onSubmit={send}>
-        <input ref={inputRef} aria-label="Ask Adare AI" placeholder="Ask a question…" value={message} onChange={event => setMessage(event.target.value)} onKeyDown={handleKeyDown} maxLength={1200} />
-        <button aria-label="Send message" disabled={busy || !message.trim()}>{busy ? '…' : <span aria-hidden="true">↑</span>}</button>
+        <textarea ref={inputRef} aria-label="Ask Adare AI" placeholder="Ask about hospital services…" value={message} onChange={event => setMessage(event.target.value)} onKeyDown={handleKeyDown} maxLength={1200} rows={1} />
+        <button type="submit" aria-label="Send message" disabled={busy || !message.trim()}>{busy ? <span className="assistant-send-loading" aria-hidden="true">…</span> : <span aria-hidden="true">↑</span>}</button>
       </form>
-      <p className="assistant-disclaimer">{provider === 'gemini' ? 'AI can make mistakes. General information only—not diagnosis, treatment, or a substitute for a healthcare professional. Messages may be processed by Google Gemini.' : 'AI health education is unavailable until configured. For personal medical concerns, contact a qualified healthcare professional.'}</p>
+      <p className="assistant-disclaimer">{provider === 'gemini' ? 'AI can make mistakes. Not diagnosis or treatment. Messages may be processed by Google Gemini.' : 'For personal medical concerns, contact a qualified healthcare professional. If this may be an emergency, call 046 221 1661 or visit Emergency & Trauma.'}</p>
     </section>}
   </>;
 }

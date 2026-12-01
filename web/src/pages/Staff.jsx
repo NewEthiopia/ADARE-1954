@@ -609,6 +609,7 @@ function PaymentsView({ toast }) {
   const [rows, setRows] = useState(null);
   const [summary, setSummary] = useState(null);
   const [filters, setFilters] = useState({ status: '', method: '', q: '' });
+  const canViewDepositSlips = auth.user?.role === 'finance';
   const load = useCallback(() => {
     const p = new URLSearchParams();
     Object.entries(filters).forEach(([k, v]) => v && p.set(k, v));
@@ -622,6 +623,23 @@ function PaymentsView({ toast }) {
     if (note === null) return;
     try { await patch(`/payments/${reference}`, { status, note }); toast(`${reference} → ${status}`); load(); }
     catch (e) { toast(e.message); }
+  };
+  const viewDepositSlip = async (reference) => {
+    try {
+      const response = await fetch(`/api/payments/${encodeURIComponent(reference)}/receipt`, {
+        headers: { Authorization: `Bearer ${auth.token}` },
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.error || `Could not retrieve the deposit slip (HTTP ${response.status}).`);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const filename = /filename="?([^";]+)"?/i.exec(response.headers.get('Content-Disposition') || '')
+        || `deposit-slip-${reference}`;
+      const link = document.createElement('a');
+      link.href = url; link.download = filename; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) { toast(e.message); }
   };
   return (
     <>
@@ -659,14 +677,18 @@ function PaymentsView({ toast }) {
           {rows === null && <tr><td colSpan={6}><div className="skeleton" style={{ height: 50 }} /></td></tr>}
           {rows?.map(p => (
             <tr key={p.reference}>
-              <td className="mono">{p.reference}<br /><span className="muted" style={{ fontSize: 11 }}>{p.provider_ref || ''}</span></td>
+              <td className="mono">{p.reference}<br /><span className="muted" style={{ fontSize: 11 }}>{p.provider_ref || ''}</span>
+                {p.procurement_reference && <><br /><span className="muted" style={{ fontSize: 11 }}>Tender: {p.procurement_reference}</span></>}</td>
               <td><strong>{p.payer_name}</strong><br /><span className="muted mono" style={{ fontSize: 12 }}>{p.phone}</span></td>
               <td><strong>{Number(p.amount).toFixed(2)}</strong> {p.currency}</td>
               <td>{p.method}</td>
               <td><span className={`status-pill st-${p.status}`}>{p.status}</span>{p.status_note && <p className="muted" style={{ fontSize: 12 }}>{p.status_note}</p>}</td>
               <td><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {canViewDepositSlips && p.procurement_id && p.method === 'bank_transfer' && (p.has_receipt
+                  ? <button className="btn btn-outline btn-sm" onClick={() => viewDepositSlip(p.reference)}>View deposit slip</button>
+                  : <span className="muted">Deposit slip required</span>)}
                 {p.status === 'PENDING' && <>
-                  <button className="btn btn-navy btn-sm" onClick={() => act(p.reference, 'SUCCESSFUL')}>Verify</button>
+                  <button className="btn btn-navy btn-sm" disabled={p.procurement_id && p.method === 'bank_transfer' && !p.has_receipt} onClick={() => act(p.reference, 'SUCCESSFUL')}>Verify</button>
                   <button className="btn btn-outline btn-sm" onClick={() => act(p.reference, 'FAILED')}>Fail</button>
                 </>}
                 {p.status === 'SUCCESSFUL' && <button className="btn btn-outline btn-sm" onClick={() => act(p.reference, 'REFUNDED')}>Refund</button>}

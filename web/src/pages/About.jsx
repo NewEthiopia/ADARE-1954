@@ -45,6 +45,9 @@ export default function About() {
         <h2>Leadership through the years</h2>
         <p>From Adare Primary Hospital to today's Adare General Hospital, the institution has been guided by successive
           managers, each building on the work of those before them.</p>
+        <p className="muted" style={{ fontSize: 14, marginTop: 28, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
+          This website was designed and developed by <strong>Dr. Daniel Mengistu, PhD</strong>.
+        </p>
       </div>
       <div className="card-grid" style={{ marginTop: 22 }}>
         {leaders.map(l => (

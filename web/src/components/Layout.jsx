@@ -121,6 +121,7 @@ export default function Layout() {
             <NavLink to="/departments">{tr('departments')}</NavLink>
             <NavLink to="/doctors">{tr('doctors')}</NavLink>
             <NavLink to="/news">{tr('news')}</NavLink>
+            <NavLink to="/procurement">Tenders</NavLink>
             <NavLink to="/contact">{tr('contact')}</NavLink>
             <NavLink to="/portal">{tr('portal')}</NavLink>
           </nav>
@@ -167,6 +168,7 @@ export default function Layout() {
             <div>
               <h4>Hospital</h4>
               <Link to="/about">{tr('about')}</Link>
+              <Link to="/procurement">Tenders &amp; Procurement</Link>
               <Link to="/contact">{tr('contact')}</Link>
               <Link to="/privacy">Privacy Policy</Link>
               <Link to="/terms">Terms of Service</Link>

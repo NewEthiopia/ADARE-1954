@@ -97,7 +97,7 @@ INSERT INTO hospital_settings (key, value, description) VALUES
  ('phone_main','046 221 1661','Main phone line'),
  ('phone_emergency','046 221 1661','Emergency phone (update with dedicated line when assigned)'),
  ('email_public','','Public email (configure)'),
- ('working_hours','Mon–Fri 8:00–17:00 · Emergency 24/7','Working hours'),
+ ('working_hours','Mon–Sun 8:00–17:00 · Emergency 24/7','Working hours'),
  ('stat_opd_attendances','183759','OPD attendances (latest reporting year)'),
  ('stat_emergency_visits','39253','Emergency visits (same year)'),
  ('stat_ipd_admissions','4810','Inpatient admissions (same year)'),
